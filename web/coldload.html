@@ -16,11 +16,19 @@
   </p>
   <p class="lede">
     What is measured here is <strong>time to a usable page at a known byte
-    rate</strong> — the server paces its writes, and the page reports every byte
+    rate</strong> — <code>web/serve.py --bandwidth</code> paces its writes, and the page reports every byte
     that crossed, including the ones the worker fetched on its own thread and that
     the page's own resource timeline cannot see.
   </p>
-  <div class="card note">
+  <div class="card note" id="note-hosted" hidden>
+    <h3><span class="badge">HOSTED COPY</span> this is your connection, once</h3>
+    <p>
+      This copy is on a public host, so nothing is paced: the figures below are one
+      load, over your own network, on your device. They are not comparable with the
+      paced local figures the project records. <span id="cache-note"></span>
+    </p>
+  </div>
+  <div class="card note" id="note-local">
     <h3><span class="badge">WHAT THIS IS NOT</span> a real network</h3>
     <p>
       A paced local server models the <strong>throughput</strong> term of a slow
@@ -44,6 +52,9 @@ const say = (line) => {
 };
 
 const params = new URLSearchParams(location.search);
+const local = ["127.0.0.1", "localhost", "[::1]"].includes(location.hostname);
+document.getElementById("note-local").hidden = !local;
+document.getElementById("note-hosted").hidden = local;
 const label = params.get("label") || "unlabelled";
 
 const started = performance.now();
@@ -80,6 +91,15 @@ const pageResources = performance.getEntriesByType("resource").map((entry) => ({
 const all = [...pageResources, ...workerResources];
 const sum = (key) => all.reduce((total, entry) => total + (entry[key] || 0), 0);
 
+// A static host lets the browser cache, and a warm load is a different
+// measurement. A cached (0 bytes) or revalidated (headers only) response
+// transfers less than its own encoded body, which is how it is recognised.
+const cached = all.filter((entry) => entry.transfer_bytes < entry.encoded_bytes).length;
+document.getElementById("cache-note").textContent = cached
+  ? `${cached} of ${all.length} files came from your browser's cache, so this was NOT a cold load; ` +
+    "open the page in a private window for one."
+  : "Nothing came from your browser's cache, so this was a cold load.";
+
 const transfer = sum("transfer_bytes");
 const decoded = sum("decoded_bytes");
 const effective = (transfer * 8) / (readyAt / 1000) / 1e6;
@@ -106,6 +126,7 @@ document.getElementById("table").textContent =
 
 const rows = [
   ["label", label],
+  ["served from cache", `${cached} of ${all.length} files` + (cached ? " — not a cold load" : "")],
   ["over the wire", `${(transfer / 1e6).toFixed(2)} MB  (uncompressed ${(decoded / 1e6).toFixed(2)} MB)`],
   ["files", String(all.length)],
   ["time to a running interpreter", `${(readyAt / 1000).toFixed(2)} s`],

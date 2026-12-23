@@ -23,6 +23,13 @@ fetches one), never a CDN, so the bytes are the ones the measurements used and
 development works offline. `--bandwidth <Mbit>` paces the server for a cold-load
 measurement.
 
+`web/serve.py --site <new-dir>` writes the static site that
+`.github/workflows/pages.yml` deploys to GitHub Pages once CI passes on `main`. What
+is published is an **allowlist** in `serve.py`: a new page or script must be added
+there, and `test_web_assets.py` fails if one is referenced and missing. A static host
+**caches** where `serve.py` sends `no-store`, so the worker installs the very bytes it
+hashed; never fetch the wheel a second time.
+
 ## The non-negotiables
 
 1. **Protocol first.** Every model implements `core.protocol.Model`. Shared

@@ -31,7 +31,7 @@
   <p>
     The runtime is vendored, not fetched from a CDN, so the bytes are the ones the
     measurements were taken against. The wheel is rebuilt by <code>web/serve.py</code>
-    on every start and its hash is shown here: a stale wheel runs old code, passes
+    on every start and every deployment, and its hash is shown here: a stale wheel runs old code, passes
     every check, and says nothing.
   </p>
   <dl id="build" class="readout"></dl>
@@ -40,9 +40,10 @@
 <section>
   <h2>2. The verdicts</h2>
   <p>
-    The native answers in <code>expected.json</code> were computed by the process
-    serving this page — same commit, same machine, same NumPy — rather than pasted
-    in from a previous session.
+    The native answers in <code>expected.json</code> were computed by ordinary
+    Python when this copy of the site was built, from the same commit as the wheel —
+    rather than pasted in from a previous session. Both NumPy versions are shown
+    above.
   </p>
   <div id="conformance"></div>
 </section>
@@ -161,7 +162,7 @@ defList("instruments", [
 // -------------------------------------------------------------------------
 const client = new WorkerClient("./worker.js");
 const conformance = await (await fetch("./conformance.json")).json();
-const expectedFile = await (await fetch("./expected.json")).json();
+const expectedFile = await (await fetch("./expected.json", { cache: "no-store" })).json();
 const expected = expectedFile.expected;
 
 say("booting the worker ...");
@@ -306,7 +307,8 @@ button.addEventListener("click", async () => {
   if (!window._mainPy) {
     window._mainPy = await loadPyodide({ indexURL: "./vendor/pyodide/" });
     await window._mainPy.loadPackage("numpy");
-    await window._mainPy.loadPackage(build.wheel_url);
+    const wheel = await fetch(build.wheel_url, { cache: "no-store" });
+    window._mainPy.unpackArchive(await wheel.arrayBuffer(), "wheel");
     window._mainPy.runPython("from sandbox.web import bridge");
   }
 

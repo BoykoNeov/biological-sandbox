@@ -43,11 +43,17 @@ async function boot(arg) {
   // A stale wheel is the quietest failure available here: loadPackage will
   // happily install a build from three commits ago, every check will pass, and
   // nothing anywhere will say so. The hash is reported so the page can show it.
-  const wheelBytes = await (await fetch(wheelUrl, { cache: "no-store" })).arrayBuffer();
+  const wheelResponse = await fetch(wheelUrl, { cache: "no-store" });
+  if (!wheelResponse.ok) throw new Error(`${wheelUrl}: HTTP ${wheelResponse.status}`);
+  const wheelBytes = await wheelResponse.arrayBuffer();
   const wheelSha = await sha256Hex(wheelBytes);
 
   t0 = now();
-  await py.loadPackage(wheelUrl);
+  // Install the bytes that were hashed, not a second fetch of the same URL. A
+  // static host sets a cache lifetime (web/serve.py sends no-store), so a second
+  // fetch could be answered from cache with the PREVIOUS deployment's wheel --
+  // displaying the new hash while running the old code.
+  py.unpackArchive(wheelBytes, "wheel");
   timings.wheel_s = (now() - t0) / 1000;
 
   t0 = now();

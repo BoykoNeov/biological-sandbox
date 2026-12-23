@@ -29,7 +29,7 @@
 <header>
   <h1>Every model in the registry, in the browser</h1>
   <p class="lede">
-    The demo page runs one model. This one runs <strong>all fourteen</strong>, and it
+    The demo page runs one model. This one runs <strong>all of them</strong>, and it
     does not know anything about any of them: the list, the capabilities and the
     parameter fields below are all asked for at run time, from the same registry the
     test suite uses. Adding a model to the project adds it here, with no change to
@@ -115,7 +115,7 @@
 <section>
   <h2>3. The check, where there is one</h2>
   <p>
-    Six of the fourteen have a closed-form prediction the ValidationSuite can compare a
+    Most of the models have a closed-form prediction the ValidationSuite can compare a
     run against. The rest do not, and the button says so rather than going quiet — a
     model whose limit is a cycle has no single number for an ensemble mean to match,
     and that is a fact about the model, not a gap in the page.
@@ -128,6 +128,15 @@
   <h2>Log</h2>
   <pre id="log"></pre>
 </section>
+
+<footer class="muted">
+  <p>
+    <a href="./index.html">the demo</a> ·
+    <a href="./check.html">does the browser match native?</a> ·
+    <a href="./coldload.html">what the first load costs</a> ·
+    <a href="https://github.com/BoykoNeov/biological-sandbox">source</a>
+  </p>
+</footer>
 
 <script type="module">
 import { WorkerClient, fmt } from "./client.js";

@@ -588,3 +588,22 @@ validated model's numerics in a language no test here can reach.
   so. The pass mark is statistical.
 - **Anything about the models.** Nothing on any page is asserted anywhere. What
   is asserted is checked natively, and the tolerances are derived.
+
+## 11. The static deployment
+
+Added after the phase closed. `web/serve.py --site <new-dir>` writes a self-contained
+25.8 MB directory, and `.github/workflows/pages.yml` publishes it once CI passes on
+`main`. The site was checked in headless Chromium against a local stand-in for Pages:
+served under `/biological-sandbox/`, `Cache-Control: max-age=600`, no COOP/COEP.
+
+- **A caching host broke the stale-wheel guard on paper.** The worker hashed one fetch
+  of the wheel (`no-store`) and installed from a second (`loadPackage`, default
+  caching), so after a redeploy it could show the new hash while running the old code.
+  `serve.py` sends `no-store` everywhere, so this could never appear locally. The
+  worker now installs the bytes it hashed.
+- **Without COOP/COEP the clock is coarser.** Pages cannot send those headers;
+  `check.html` already reports this about itself.
+- **`coldload.html` said "not a real network"**, which is false on a public host. It
+  now shows a different note there, and says when files came from the browser cache.
+- **Still not established: any real-network number.** §10's first bullet stands until
+  someone opens the deployed `coldload.html`.
