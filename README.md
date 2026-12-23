@@ -152,4 +152,6 @@ docs/plans/    per-phase dev docs (plan / context / tasks)
 
 ## License
 
-[MIT](LICENSE).
+[Boyko Non-Commercial License 1.0](LICENSE) (BNCL-1.0). Non-commercial use only;
+redistributions must keep the `LICENSE` and [`NOTICE`](NOTICE) files. Commercial use
+needs a separate licence from the copyright holder.
