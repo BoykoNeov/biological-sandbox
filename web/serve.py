@@ -59,6 +59,21 @@ RUNTIME_FILES = (
     "pyodide-lock.json",
 )
 
+# What a static deployment consists of. An allowlist, so a working file left in
+# ``web/`` can never be published by accident.
+SITE_PAGES = ("index.html", "models.html", "check.html", "draw.html", "coldload.html")
+SITE_ASSETS = (
+    "client.js",
+    "monitor.js",
+    "render.js",
+    "worker.js",
+    "style.css",
+    "conformance.json",
+    "presets.json",
+    "THIRD_PARTY.txt",
+)
+SITE_GENERATED = ("expected.json", "dist", "vendor")
+
 # Content types that are already compressed; gzipping them costs CPU and buys
 # nothing (a wheel is a zip archive, and the measurement recorded gzip saving
 # ~0 on 5.4 MB of the total).
@@ -294,6 +309,44 @@ def measure_presets() -> None:
             print(f"  {name:22s} {'FAILED':>10s} {'':>9s} {'':>8s}  {type(exc).__name__}: {exc}")
 
 
+def verify_staged_wheels() -> None:
+    """Check every staged package wheel against the sha256 in Pyodide's lock.
+
+    Local use can shrug off a truncated download; a deployment serves it to
+    everybody.
+    """
+    data = json.loads((VENDOR / "pyodide-lock.json").read_text(encoding="utf-8"))
+    recorded = {entry["file_name"]: entry["sha256"] for entry in data["packages"].values()}
+    wheels = sorted(VENDOR.glob("*.whl"))
+    for wheel in wheels:
+        if sha256(wheel) != recorded.get(wheel.name):
+            raise SystemExit(f"{wheel.name} does not match the sha256 in pyodide-lock.json")
+    print(f"verified {len(wheels)} package wheels against the lock")
+
+
+def write_site(target: Path) -> None:
+    """Copy everything a static host needs into ``target``, which must not hold files.
+
+    Refuses a non-empty directory instead of clearing it: this takes a path from
+    the command line, and deleting whatever is there is not a recoverable typo.
+    """
+    if target.exists() and any(target.iterdir()):
+        raise SystemExit(f"{target} is not empty; pass a new directory to --site")
+    target.mkdir(parents=True, exist_ok=True)
+    for name in (*SITE_PAGES, *SITE_ASSETS, *SITE_GENERATED):
+        source = WEB / name
+        if source.is_dir():
+            # ``uv build`` drops a ``.gitignore`` containing ``*`` beside the wheel.
+            shutil.copytree(source, target / name, ignore=shutil.ignore_patterns(".gitignore"))
+        else:
+            shutil.copy2(source, target / name)
+    # The licence requires both to travel with any redistribution.
+    for name in ("LICENSE", "NOTICE"):
+        shutil.copy2(ROOT / name, target / f"{name}.txt")
+    total = sum(f.stat().st_size for f in target.rglob("*") if f.is_file())
+    print(f"wrote {total / 1e6:.1f} MB to {target}")
+
+
 class Handler(SimpleHTTPRequestHandler):
     """Static files, gzipped where it helps, optionally rate limited."""
 
@@ -418,6 +471,13 @@ def main() -> None:
     )
     parser.add_argument("--no-build", action="store_true", help="skip rebuilding the wheel")
     parser.add_argument(
+        "--site",
+        type=Path,
+        default=None,
+        metavar="DIR",
+        help="write a self-contained static site into DIR and exit (does not serve)",
+    )
+    parser.add_argument(
         "--measure-presets",
         action="store_true",
         help="price every model-picker preset to termination and exit (does not serve)",
@@ -427,6 +487,8 @@ def main() -> None:
     if args.measure_presets:
         measure_presets()
         return
+    if args.site and args.no_build:
+        parser.error("--site always rebuilds the wheel; a stale one must not be published")
 
     stage_runtime(args.pyodide_src, args.download)
     if args.with_figures:
@@ -437,6 +499,11 @@ def main() -> None:
     else:
         build_wheel()
     write_expectations()
+
+    if args.site:
+        verify_staged_wheels()
+        write_site(args.site)
+        return
 
     if args.bandwidth:
         Handler.bandwidth_bytes_per_s = args.bandwidth * 1e6 / 8.0

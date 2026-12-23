@@ -1,0 +1,14 @@
+This site redistributes the following, unmodified, under vendor/pyodide/:
+
+Pyodide 0.28.3 - Mozilla Public License 2.0
+  Licence: https://www.mozilla.org/en-US/MPL/2.0/
+  Source:  https://github.com/pyodide/pyodide/tree/0.28.3
+
+Pyodide's runtime includes CPython (PSF License) and code compiled with
+Emscripten (MIT / NCSA).
+
+Python packages from the Pyodide distribution, as wheels: NumPy, and - fetched
+only when a figure is exported - Matplotlib and its dependencies. Each wheel
+contains its own licence text in its *.dist-info directory.
+
+The rest of the site is Biological Sandbox; see LICENSE.txt and NOTICE.txt.

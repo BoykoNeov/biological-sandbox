@@ -29,7 +29,9 @@ what makes the browser and the test suite provably the same question.
 
 from __future__ import annotations
 
+import importlib.util
 import json
+import re
 from pathlib import Path
 
 import pytest
@@ -404,3 +406,57 @@ def test_a_complete_run_is_not_warned_about(finished_run):
     _, meta = bridge.figure_png(finished_run, ["x_m1"], limit=limit)
     assert meta["all_reached"] is True
     assert meta["warned_in_figure"] is False
+
+
+# --------------------------------------------------------------------------
+# The static deployment
+# --------------------------------------------------------------------------
+
+
+@pytest.fixture(scope="module")
+def serve():
+    spec = importlib.util.spec_from_file_location("web_serve", WEB / "serve.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_the_site_allowlist_covers_every_local_file_the_pages_reference(serve):
+    """A file the allowlist misses works locally and is a 404 only once deployed."""
+    published = {*serve.SITE_PAGES, *serve.SITE_ASSETS, *serve.SITE_GENERATED}
+    referenced = set()
+    for name in (*serve.SITE_PAGES, *(a for a in serve.SITE_ASSETS if a.endswith(".js"))):
+        source = (WEB / name).read_text(encoding="utf-8")
+        referenced |= {m.split("/")[0] for m in re.findall(r"""["']\./([\w./-]+)""", source)}
+    assert {"worker.js", "client.js", "expected.json", "vendor", "dist"} <= referenced
+    assert referenced <= published
+
+
+def test_no_page_loads_from_an_absolute_path(serve):
+    """A project site lives under ``/<repo>/``, so ``/x`` resolves outside it.
+
+    ``/results/`` is exempt: it is the local measurement rig's POST endpoint,
+    reached only with ``?autorun=``.
+    """
+    for name in (*serve.SITE_PAGES, *serve.SITE_ASSETS):
+        source = (WEB / name).read_text(encoding="utf-8")
+        found = re.findall(
+            r"""(?:href=|src=|fetch\(|import\(|from |importScripts\()\s*["'`](/[^"'`]*)""", source
+        )
+        assert [f for f in found if not f.startswith("/results/")] == [], name
+
+
+def test_the_worker_installs_the_bytes_it_hashed():
+    """Fetching the wheel twice lets a cache show one hash and run another build."""
+    source = (WEB / "worker.js").read_text(encoding="utf-8")
+    assert "loadPackage(wheelUrl)" not in source
+    assert "sha256Hex(wheelBytes)" in source
+    assert 'unpackArchive(wheelBytes, "wheel")' in source
+
+
+def test_writing_the_site_refuses_a_directory_with_files_in_it(serve, tmp_path):
+    keep = tmp_path / "keep.txt"
+    keep.write_text("x")
+    with pytest.raises(SystemExit, match="not empty"):
+        serve.write_site(tmp_path)
+    assert [p.name for p in tmp_path.iterdir()] == ["keep.txt"]
